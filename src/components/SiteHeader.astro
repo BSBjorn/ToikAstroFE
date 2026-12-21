@@ -106,10 +106,10 @@ const logoSrc = logo ? mediaUrl(logo, "thumbnail") : null;
         </a>
 
         <!-- Desktop nav -->
-        <nav aria-label="Hovedmeny" class="hidden md:block">
-            <ul class="flex items-center gap-x-6">
+        <nav aria-label="Hovedmeny" class="hidden h-full md:block">
+            <ul class="flex h-full items-stretch gap-x-6">
                 {groups.map((group) => (
-                    <li class="relative">
+                    <li class="relative flex items-center">
                         {group.kind === "dropdown" ? (
                             <>
                                 <span class="flex items-center gap-1">
@@ -135,7 +135,7 @@ const logoSrc = logo ? mediaUrl(logo, "thumbnail") : null;
                                         type="button"
                                         aria-expanded="false"
                                         aria-controls={`dropdown-${group.parent.href.replace(/\//g, "-")}`}
-                                        class="nav-chevron -mr-1 p-0.5 text-ink-muted transition hover:text-ink"
+                                        class="nav-chevron -mr-1.5 p-1.5 text-ink-muted transition hover:text-ink"
                                     >
                                         <i
                                             class="ph ph-caret-down w-3.5 transition-transform duration-200"
@@ -147,7 +147,7 @@ const logoSrc = logo ? mediaUrl(logo, "thumbnail") : null;
                                 <ul
                                     id={`dropdown-${group.parent.href.replace(/\//g, "-")}`}
                                     role="menu"
-                                    class="absolute left-1/2 top-full -translate-x-1/2 mt-2 w-48 rounded-lg border border-line bg-surface-raised shadow-card p-1 opacity-0 invisible transition-all duration-200 pointer-events-none"
+                                    class="absolute left-1/2 top-full -translate-x-1/2 w-48 rounded-b-lg border border-t-0 border-line bg-surface-raised shadow-card p-1 opacity-0 invisible transition-all duration-200 pointer-events-none"
                                 >
                                     {group.children.map((child) => (
                                         <li role="none">
@@ -317,11 +317,13 @@ const logoSrc = logo ? mediaUrl(logo, "thumbnail") : null;
 </header>
 
 <script>
-    // Desktop dropdown toggles — only the chevron toggles, the parent <a> navigates
+    // Desktop dropdowns — chevron click toggles, hover opens with a small delay
     const desktopDropdowns = document.querySelectorAll(
         '[aria-controls^="dropdown-"]',
     );
     const dropdownStates = new Map<Element, { open: boolean }>();
+    const openTimers = new Map<Element, number>();
+    const closeTimers = new Map<Element, number>();
 
     function setOpenState(chevron: Element, panel: Element, state: boolean) {
         chevron.setAttribute("aria-expanded", String(state));
@@ -336,31 +338,62 @@ const logoSrc = logo ? mediaUrl(logo, "thumbnail") : null;
         panel.classList.toggle("transition-opacity", state);
     }
 
-    desktopDropdowns.forEach((chevron) => {
+    function getPanel(chevron: Element) {
         const panelId = chevron.getAttribute("aria-controls");
-        const panel = panelId ? document.getElementById(panelId) : null;
+        return panelId ? document.getElementById(panelId) : null;
+    }
+
+    function clearTimers(chevron: Element) {
+        window.clearTimeout(openTimers.get(chevron));
+        window.clearTimeout(closeTimers.get(chevron));
+    }
+
+    desktopDropdowns.forEach((chevron) => {
+        const panel = getPanel(chevron);
         if (!panel) return;
         dropdownStates.set(chevron, { open: false });
 
+        const setOpen = (open: boolean) => {
+            dropdownStates.get(chevron)!.open = open;
+            setOpenState(chevron, panel, open);
+        };
+
         chevron.addEventListener("click", (e) => {
             e.stopPropagation(); // prevent parent <a> from navigating
-            const state = dropdownStates.get(chevron)!;
-            setOpenState(chevron, panel, !state.open);
-            state.open = !state.open;
+            clearTimers(chevron);
+            setOpen(!dropdownStates.get(chevron)!.open);
+        });
+
+        const li = chevron.closest("li")!;
+        li.addEventListener("pointerenter", (e) => {
+            if (e.pointerType === "touch") return;
+            window.clearTimeout(closeTimers.get(chevron));
+            openTimers.set(
+                chevron,
+                window.setTimeout(() => setOpen(true), 120),
+            );
+        });
+        li.addEventListener("pointerleave", (e) => {
+            if (e.pointerType === "touch") return;
+            window.clearTimeout(openTimers.get(chevron));
+            closeTimers.set(
+                chevron,
+                window.setTimeout(() => setOpen(false), 250),
+            );
         });
     });
 
     // Close any dropdown on outside click
     document.addEventListener("click", (e) => {
         dropdownStates.forEach((state, chevron) => {
-            const panelId = chevron.getAttribute("aria-controls");
-            const panel = panelId ? document.getElementById(panelId) : null;
+            const panel = getPanel(chevron);
             if (
                 state.open &&
                 panel &&
                 !chevron.contains(e.target as Node) &&
                 !panel.contains(e.target as Node)
             ) {
+                clearTimers(chevron);
                 setOpenState(chevron, panel, false);
                 state.open = false;
             }
@@ -372,8 +405,8 @@ const logoSrc = logo ? mediaUrl(logo, "thumbnail") : null;
         if (e.key !== "Escape") return;
         dropdownStates.forEach((state, chevron) => {
             if (!state.open) return;
-            const panelId = chevron.getAttribute("aria-controls");
-            const panel = panelId ? document.getElementById(panelId) : null;
+            const panel = getPanel(chevron);
+            clearTimers(chevron);
             setOpenState(chevron, panel ?? chevron, false);
             state.open = false;
         });
