@@ -140,7 +140,7 @@ Match data comes from custom Strapi endpoints, not a standard content type:
 - `/api/matches/live` — current phase, score, countdown, and live/post-game stats.
 - `/api/matches/:matchId/stats` — completed-match stats with required `homeTeamId` and `awayTeamId` query parameters.
 
-`getMatchStats()` calls `/api/matches/:matchId/stats` (including the `/api` prefix). `LiveMatch.vue` polls every 5 seconds during live play and every 15 seconds otherwise. The canonical response contracts and upstream data flow are in [`../docs/match-api.md`](../docs/match-api.md); keep that document synchronized with API changes.
+`getMatchStats()` calls `/api/matches/:matchId/stats` (including the `/api` prefix). `LiveMatch.vue` polls every 5 seconds during live play and every 15 seconds otherwise. The response types are in `src/types/strapi.ts` (`Fixture`, `FixtureResponse`, `MatchStats`); keep them in line with the Strapi match service.
 
 ### Page Routes
 

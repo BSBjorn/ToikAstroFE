@@ -43,4 +43,4 @@ The site uses three custom Strapi endpoints:
 
 The LiveMatch island polls every 5 seconds during live play and every 15 seconds otherwise. All other Strapi requests run server-side through Astro's cached data layer.
 
-See [`../docs/match-api.md`](../docs/match-api.md) for the complete API contract and upstream data flow, and [`AGENTS.md`](AGENTS.md) for architecture and coding conventions.
+See [`AGENTS.md`](AGENTS.md) for architecture and coding conventions.
