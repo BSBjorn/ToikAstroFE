@@ -13,8 +13,9 @@ const allTeams = await getTeams();
 const teamsForFilter = allTeams?.data.map((t) => ({ value: t.slug, label: t.name })) ?? [];
 
 const ARTICLE_CATEGORIES: Array<{ value: string; label: string }> = [
-  { value: 'kampreferat', label: 'Kampreferat' },
   { value: 'nyhet', label: 'Nyhet' },
+  { value: 'kampreferat', label: 'Kampreferat' },
+  { value: 'informasjon', label: 'Informasjon' },
   { value: 'vikings', label: 'Vikings' },
   { value: 'bredde', label: 'Bredde' },
 ];

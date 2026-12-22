@@ -84,13 +84,13 @@ const footerLogoSrc = footerLogo ? mediaUrl(footerLogo, "thumbnail") : null;
             ) : null}
 
             <!-- Social column -->
-            {socialLinks.length > 0 && (
+            {(socialLinks?.length ?? 0) > 0 && (
                 <div class="self-start">
                     <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-ink-muted/80">
                         Følg oss
                     </p>
                     <div class="flex gap-3">
-                        {socialLinks.map((link) => {
+                        {socialLinks?.map((link) => {
                             const iconKey = link.icon ?? link.platform.toLowerCase();
                             const svgPath = phosphorPaths[iconKey];
                             if (svgPath) {

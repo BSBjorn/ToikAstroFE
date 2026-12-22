@@ -4,7 +4,7 @@ import RichText from "../../components/RichText.astro";
 import { getArticle, mediaUrl, mediaAlt, formatDate } from "../../lib/strapi";
 
 const { slug } = Astro.params;
-const article = await getArticle(slug).catch(() => null);
+const article = slug ? await getArticle(slug).catch(() => null) : null;
 ---
 
 {article ? (

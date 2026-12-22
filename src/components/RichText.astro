@@ -43,7 +43,7 @@ function isText(node: BlockNode): boolean {
           return <p><Self nodes={node.children} /></p>;
 
         case 'heading': {
-          const Tag = `h${Math.min(Math.max(node.level as number, 1), 6)}` as keyof JSX.IntrinsicElements;
+          const Tag = `h${Math.min(Math.max(Number(node.level) || 1, 1), 6)}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
           return (
             <Tag>
               <Self nodes={node.children} />
@@ -52,7 +52,7 @@ function isText(node: BlockNode): boolean {
         }
 
         case 'list': {
-          const ListTag = node.format === 'ordered' ? 'ol' : 'ul';
+          const ListTag = (node.format === 'ordered' ? 'ol' : 'ul') as 'ol' | 'ul';
           return (
             <ListTag class="list-disc pl-6">
               <Self nodes={node.children} />

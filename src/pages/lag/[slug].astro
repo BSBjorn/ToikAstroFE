@@ -12,9 +12,10 @@ import {
     mediaAlt,
     publicStrapiUrl,
 } from "../../lib/strapi";
+import type { Fixture } from "../../types/strapi";
 
 const { slug } = Astro.params;
-const team = await getTeam(slug).catch(() => null);
+const team = slug ? await getTeam(slug).catch(() => null) : null;
 const photo = team ? mediaUrl(team.photo, "large") : null;
 
 let upcoming: Fixture[] = [];
@@ -25,8 +26,9 @@ if (slug) {
             (r) => r.data ?? [],
             () => [],
         ),
-        enrichFixturesWithStats(
-            (await getFixtures(slug, "completed", 3)).data ?? [],
+        getFixtures(slug, "completed", 3).then(
+            (r) => enrichFixturesWithStats(r.data ?? []),
+            () => [],
         ),
     ]);
 }
@@ -111,7 +113,7 @@ if (slug) {
                             .sort(
                                 (a, b) =>
                                     (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
-                                    (a.number ?? 999) - (b.number ?? 999),
+                                    Number(a.number ?? 999) - Number(b.number ?? 999),
                             )
                             .map((player) => (
                                 <li>

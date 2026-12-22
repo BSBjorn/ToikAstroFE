@@ -14,16 +14,20 @@
 import { cached } from './cache';
 import type {
   Article,
+  Club,
   Contact,
+  Fixture,
   FixtureResponse,
-  LiveMatch,
+  Frontpage,
   MatchStats,
   Page,
   Person,
+  Player,
   Sponsor,
   StrapiMedia,
   StrapiResponse,
   Team,
+  TreeNode,
   Whistleblow,
 } from '../types/strapi';
 
@@ -216,8 +220,11 @@ export async function getSponsors(tier?: string) {
   return get<StrapiResponse<Sponsor[]>>('sponsor', TTL.sponsor, '/api/sponsors', {
     'populate[logo]': 'true',
     'filters[tier][$eq]': tier,
-    'filters[$or][0][activeTo][$null]': true,
-    'filters[$or][1][activeTo][$gte]': today,
+    // activeFrom in the past (or unset) AND activeTo in the future (or unset)
+    'filters[$and][0][$or][0][activeFrom][$null]': true,
+    'filters[$and][0][$or][1][activeFrom][$lte]': today,
+    'filters[$and][1][$or][0][activeTo][$null]': true,
+    'filters[$and][1][$or][1][activeTo][$gte]': today,
     'sort[0]': 'sortOrder:asc',
     'sort[1]': 'name:asc',
     'pagination[pageSize]': 100,
@@ -229,7 +236,7 @@ export async function getSponsors(tier?: string) {
 export async function getPage(slug: string): Promise<Page | null> {
   const res = await get<StrapiResponse<Page[]>>('page', TTL.page, '/api/pages', {
     'filters[slug][$eq]': slug,
-    'populate[content][populate]': '*',
+    // blocks (content) are always returned inline in Strapi 5 — do not populate
     'populate[parent][fields][0]': 'title',
     'populate[parent][fields][1]': 'slug',
     'populate[children][fields][0]': 'title',
@@ -268,14 +275,22 @@ export async function getClub(): Promise<StrapiResponse<Club> | null> {
     TTL.club,
     '/api/club',
     {
-      'populate[]': ['logo', 'socialLinks', 'footerLogo', 'footerLinkGroups'],
-      'populate': 'footerLinkGroups.links',
+      'populate[logo]': 'true',
+      'populate[footerLogo]': 'true',
+      'populate[socialLinks]': 'true',
+      'populate[footerLinkGroups]': 'true',
+      'populate[footerLinkGroups][populate][links]': 'true',
+      'populate[footerLinkGroups][populate][links][populate][page]': 'true',
     }
   );
 }
 
 export async function getContact(): Promise<Contact | null> {
-  const res = await get<StrapiResponse<Contact>>('contact', TTL.contact, '/api/contact');
+  const res = await get<StrapiResponse<Contact>>('contact', TTL.contact, '/api/contact', {
+    'populate[mapCoordinates]': 'true',
+    'populate[contactPersons][populate][photo]': 'true',
+    'populate[contactPersons][sort][0]': 'sortOrder:asc',
+  });
   return res.data ?? null;
 }
 
@@ -285,7 +300,7 @@ export async function getWhistleblow(): Promise<Whistleblow | null> {
 }
 
 export async function getPages(options: { slug?: string; parent?: string } = {}) {
-  const { slug, parent } = options;
+  const { slug } = options;
   const query: Record<string, QueryValue> = {
     'sort[0]': 'sortOrder:asc',
     'pagination[page]': 1,
@@ -300,10 +315,6 @@ export async function getPages(options: { slug?: string; parent?: string } = {})
 }
 
 /** Page tree with proper parent→children hierarchy. Uses custom endpoint to bypass Strapi v5 ORM self-ref bug. */
-export interface TreeNode extends Omit<Page, 'content' | 'parent'> {
-  children: TreeNode[];
-}
-
 export async function getPageTree(): Promise<TreeNode[]> {
   const res = await get<{ data: TreeNode[] }>('page', TTL.page, '/pages/tree');
   return res.data ?? [];
@@ -321,7 +332,13 @@ export async function getPersons(): Promise<Person[]> {
 
 // --- Matches -----------------------------------------------------------
 
-/** Fetch fixtures for a team. Returns empty array if the team or fixture API is unavailable. */
+/**
+ * Fetch fixtures for a team.
+ *
+ * Never throws. When the match API is unavailable (upstream down, network error,
+ * 404/400) it returns an empty response so callers can render a gap instead of
+ * failing the whole page.
+ */
 export async function getFixtures(
   team: string,
   type: 'upcoming' | 'completed' = 'upcoming',
@@ -329,9 +346,10 @@ export async function getFixtures(
 ): Promise<FixtureResponse> {
   try {
     return await get<FixtureResponse>('fixtures', TTL.fixtures, '/api/matches', { team, type, limit });
-  } catch (err: any) {
-    if (err?.message?.includes('-> 404') || err?.status === 404 || err?.message?.includes('-> 400')) return { data: [] };
-    throw err;
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[fixtures] ${team}/${type} unavailable: ${message}`);
+    return { data: [], meta: { type, team, tournamentId: '', teamId: '', count: 0 } };
   }
 }
 

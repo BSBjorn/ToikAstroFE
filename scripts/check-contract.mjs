@@ -54,7 +54,8 @@ const CHECKS = [
   {
     name: 'article detail (body blocks)',
     path: '/api/articles',
-    query: { 'populate[body][populate]': '*', 'pagination[pageSize]': 1 },
+    // blocks fields are always returned inline in Strapi 5; populating them 400s
+    query: { 'pagination[pageSize]': 1 },
     at: (body) => body?.data?.[0],
     required: ['body'],
     // A blocks field must be an array, or RichText renders nothing
@@ -81,13 +82,15 @@ const CHECKS = [
     name: 'sponsor active-date filter',
     path: '/api/sponsors',
     query: {
-      'filters[$or][0][activeTo][$null]': 'true',
-      'filters[$or][1][activeTo][$gte]': new Date().toISOString().slice(0, 10),
+      'filters[$and][0][$or][0][activeFrom][$null]': 'true',
+      'filters[$and][0][$or][1][activeFrom][$lte]': new Date().toISOString().slice(0, 10),
+      'filters[$and][1][$or][0][activeTo][$null]': 'true',
+      'filters[$and][1][$or][1][activeTo][$gte]': new Date().toISOString().slice(0, 10),
       'pagination[pageSize]': 1,
     },
     at: (body) => body,
     required: ['data'],
-    // A malformed $or filter returns 400, not an empty list — that is the real risk
+    // A malformed $or/$and filter returns 400, not an empty list — that is the real risk
   },
   {
     name: 'players',
@@ -100,15 +103,87 @@ const CHECKS = [
   {
     name: 'pages (/klubben)',
     path: '/api/pages',
-    query: { 'populate[body][populate]': '*', 'pagination[pageSize]': 1 },
+    // blocks (content) come back inline; no populate needed
+    query: { 'pagination[pageSize]': 1 },
     at: (body) => body?.data?.[0],
     required: ['title', 'slug'],
-    optional: ['body', 'parent', 'children'],
+    optional: ['content', 'parent', 'children'],
+  },
+  {
+    name: 'club (header + footer)',
+    path: '/api/club',
+    query: {
+      'populate[logo]': 'true',
+      'populate[footerLogo]': 'true',
+      'populate[socialLinks]': 'true',
+      'populate[footerLinkGroups][populate][links][populate][page]': 'true',
+    },
+    at: (body) => body?.data,
+    required: ['name'],
+    optional: ['logo', 'slogan', 'footerLogo', 'grasrotandelenOrgNumber', 'socialLinks', 'footerLinkGroups'],
+    // footer links using the page relation must actually arrive populated
+    assert: (club) => {
+      const groups = club.footerLinkGroups ?? [];
+      for (const g of groups) {
+        for (const l of g.links ?? []) {
+          if (l.page && !l.page.slug) return `footer link "${l.label}" has page populated without slug`;
+        }
+      }
+      return null;
+    },
+  },
+  {
+    name: 'contact (kontakt page)',
+    path: '/api/contact',
+    query: {
+      'populate[mapCoordinates]': 'true',
+      'populate[contactPersons][populate][photo]': 'true',
+    },
+    at: (body) => body?.data,
+    // A populated relation key is present even when empty (null / []); a MISSING key means Strapi's sanitizer stripped it (e.g. auth:false route), which is a real breakage.
+    required: ['title', 'address', 'email', 'contactPersons'],
+    optional: ['orgNumber', 'phone', 'mapCoordinates'],
+    // A contactPersons relation must arrive as an array of persons with names
+    assert: (contact) => {
+      if (contact.contactPersons === undefined || contact.contactPersons === null) return null;
+      if (!Array.isArray(contact.contactPersons)) {
+        return `contactPersons is ${typeof contact.contactPersons}, expected an array`;
+      }
+      const bad = contact.contactPersons.findIndex((p) => typeof p?.name !== 'string');
+      if (bad !== -1) {
+        return `contactPersons[${bad}] has no name string`;
+      }
+      return null;
+    },
+  },
+  {
+    name: 'frontpage (hero + sections)',
+    path: '/api/frontpage',
+    query: {
+      'populate[hero][populate]': 'image',
+      'populate[pinnedArticle][populate]': 'cover',
+      'populate[sections][populate]': '*',
+    },
+    at: (body) => body?.data,
+    // A populated relation key is present even when empty (null / []); a MISSING key means Strapi's sanitizer stripped it (e.g. auth:false route), which is a real breakage.
+    required: ['title', 'pinnedArticle'],
+    optional: ['hero', 'featuredSponsorTier', 'sections'],
+    // A pinned article must carry the slug the templates link to
+    assert: (frontpage) => {
+      if (frontpage.pinnedArticle === undefined || frontpage.pinnedArticle === null) return null;
+      if (typeof frontpage.pinnedArticle.slug !== 'string') {
+        return 'pinnedArticle is present but has no slug';
+      }
+      return null;
+    },
   },
   {
     name: 'matches — upcoming (custom route)',
     path: '/api/matches',
     query: { team: TEAM, type: 'upcoming', limit: 1 },
+    // depends on hockey.no being reachable from where this runs; a 502 from
+    // upstream is an environment problem, not schema drift
+    upstream: true,
     at: (body) => body,
     required: ['data', 'meta'],
     assert: (body) => {
@@ -123,6 +198,7 @@ const CHECKS = [
     name: 'matches — live (custom route)',
     path: '/api/matches/live',
     query: {},
+    upstream: true,
     at: (body) => body?.data,
     required: ['active', 'source', 'phase', 'arena', 'match', 'score', 'countdownSec', 'stats', 'hockeyLiveUrl'],
     assert: (state) => {
@@ -175,6 +251,15 @@ for (const check of CHECKS) {
     });
 
     if (!res.ok) {
+      // Checks that proxy an external API (hockey.no): a 5xx means upstream is
+      // down or blocked from here, which says nothing about the CMS contract.
+      if (check.upstream && res.status >= 500) {
+        console.log(
+          `  ${YELLOW}SKIP${RESET}  ${check.name}  ${DIM}upstream failed (HTTP ${res.status})${RESET}`
+        );
+        warnings += 1;
+        continue;
+      }
       // 403 means the Public role lost a permission — a real, common breakage
       const hint =
         res.status === 403

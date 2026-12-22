@@ -9,7 +9,7 @@ import { getPlayer, mediaUrl, mediaAlt } from "../../lib/strapi";
 import { phosphorPaths } from "../../lib/phosphor-icons";
 
 const { slug } = Astro.params;
-const player = await getPlayer(slug).catch(() => null);
+const player = slug ? await getPlayer(slug).catch(() => null) : null;
 ---
 
 {player ? (

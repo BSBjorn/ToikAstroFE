@@ -12,7 +12,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "types:gen": "openapi-typescript ${STRAPI_URL:-http://localhost:1337}/api/openapi.json -o src/types/generated.ts",
-    "check:contract": "node scripts/check-contract.mjs"
+    "check:contract": "node scripts/check-contract.mjs",
+    "check": "astro check"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.6",
@@ -26,8 +27,10 @@
     "esbuild": true
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@tailwindcss/vite": "^4.3.3",
     "openapi-typescript": "^7.13.0",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.3"
   }
 }

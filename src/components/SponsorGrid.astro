@@ -7,13 +7,17 @@ interface Props {
     title?: string | null;
     /** Optional section label (e.g. "SAMBANDSPARTNERE") that appears above the title. */
     label?: string | null;
+    /** When set, only show sponsors of this tier (frontpage.featuredSponsorTier). */
+    tier?: string | null;
 }
 
-const { sponsors, title = "Våre samarbeidspartnere", label } = Astro.props;
+const { sponsors, title = "Våre samarbeidspartnere", label, tier = null } = Astro.props;
+
+const visible = tier ? sponsors.filter((s) => s.tier === tier) : sponsors;
 
 /** Main sponsors get more room; the rest share a denser grid. */
-const hoved = sponsors.filter((s) => s.tier === "hoved");
-const others = sponsors.filter((s) => s.tier !== "hoved");
+const hoved = visible.filter((s) => s.tier === "hoved");
+const others = visible.filter((s) => s.tier !== "hoved");
 
 const tiers = [
     { items: hoved, cols: "grid-cols-2 sm:grid-cols-3" },
@@ -24,7 +28,7 @@ const tiers = [
 ].filter((tier) => tier.items.length > 0);
 ---
 
-{sponsors.length > 0 && (
+{sponsors.length > 0 && visible.length > 0 && (
     <section class="py-12" aria-labelledby="sponsorer">
         <div class="container-content">
             {label && <span class="section-label">{label}</span>}

@@ -68,7 +68,7 @@ export interface BlockNode {
 // --- Content types -----------------------------------------------------
 
 export type ArticleSection = 'klubb' | 'elite' | 'bredde';
-export type ArticleCategory = 'nyhet' | 'kampreferat' | 'vikings' | 'bredde';
+export type ArticleCategory = 'nyhet' | 'kampreferat' | 'informasjon' | 'vikings' | 'bredde';
 
 export interface Article extends StrapiEntity {
   title: string;
@@ -93,8 +93,6 @@ export interface Team extends StrapiEntity {
   /** Federation IDs — the board maintains these in the admin each season. */
   tournamentId: string | null;
   teamId: string | null;
-  /** Strapi team ID used by /api/matches to fetch fixtures for this team. */
-  fixtureTeamId: string | null;
   category?: TeamCategory;
   birthYear?: number | null;
   active?: boolean;
@@ -126,13 +124,7 @@ export interface Player extends StrapiEntity {
   team?: Team | null;
   active: boolean;
   sortOrder: number;
-  socialLinks?: Array<{
-    id: number;
-    documentId: string;
-    platform: 'facebook' | 'instagram' | 'twitter' | 'youtube' | 'tiktok';
-    url: string;
-    icon?: string | null;
-  }>;
+  socialLinks?: SocialLink[];
   about?: BlockNode[];
 }
 
@@ -143,6 +135,7 @@ export interface Person extends StrapiEntity {
   phone: string | null;
   photo: StrapiMedia | null;
   bio: string | null;
+  sortOrder?: number;
 }
 
 
@@ -173,6 +166,11 @@ export interface Page extends StrapiEntity {
 
 // --- Single types ------------------------------------------------------
 
+/** Page tree node (from the custom /pages/tree endpoint), with nested children. */
+export interface TreeNode extends Omit<Page, 'content' | 'parent'> {
+  children: TreeNode[];
+}
+
 export interface SectionToggle {
   sectionId: string;
   title: string;
@@ -201,14 +199,31 @@ export interface Frontpage extends StrapiEntity {
   sections: SectionToggle[];
 }
 
+export interface SocialLink {
+  id?: number;
+  documentId?: string;
+  platform: 'facebook' | 'instagram' | 'twitter' | 'youtube' | 'tiktok' | 'email' | 'website' | 'other';
+  url: string;
+  icon?: string | null;
+  label?: string | null;
+}
+
 export interface Club extends StrapiEntity {
   name: string;
   slogan: string | null;
   logo: StrapiMedia | null;
-  socialLinks: components["schemas"]["SharedSocialLinkEntry"][];
+  socialLinks: SocialLink[];
   footerLogo: StrapiMedia | null;
   footerLinkGroups: FooterLinkGroup[] | null;
   grasrotandelenOrgNumber: string | null;
+}
+
+export interface MapCoordinates {
+  id?: number;
+  documentId?: string;
+  latitude: number;
+  longitude: number;
+  address?: string | null;
 }
 
 export interface Contact extends StrapiEntity {
@@ -217,15 +232,13 @@ export interface Contact extends StrapiEntity {
   orgNumber: string | null;
   email: string;
   phone: string | null;
-  mapCoordinates: components["schemas"]["SharedMapCoordinatesEntry"] | null;
+  mapCoordinates: MapCoordinates | null;
   contactPersons: Person[];
 }
 
 export interface Whistleblow extends StrapiEntity {
   title: string;
   content: BlockNode[];
-  recipients: 'alle' | 'spillere' | 'foreldre' | 'trenere' | 'styre';
-  isActive: boolean | null;
 }
 
 // --- Custom match endpoints --------------------------------------------
