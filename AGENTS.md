@@ -174,6 +174,17 @@ Built with Docker (multi-stage). Requires `PUBLIC_STRAPI_URL` and `PUBLIC_SITE_U
 
 Deployed behind Cloudflare for edge caching. The Coolify internal network routes server-to-Strapi traffic without leaving the host.
 
+Coolify deploys automatically, for this repo and for Strapi (ToikStrapiCms):
+
+| Environment | Front end | Strapi |
+|---|---|---|
+| Production (push to `main`) | https://toik-astro.bking.no | https://toik-strapi.bking.no |
+| Pull request `#<id>` | `https://toik-astro-pr-<id>.bking.no` | `https://toik-strapi-pr-<id>.bking.no` |
+
+Every push to `main` goes live, so merge only what is ready. Test changes on the PR preview first. Run the contract check against any environment with `node scripts/check-contract.mjs --strapi <strapi-url>`.
+
+When a change touches both repos, deploy Strapi first. If the FE goes first, it queries fields the old Strapi rejects (400).
+
 ## Current Site
 
 Reference: https://toik.no — use for layout/content inspiration. The site is in Norwegian (bokmål).
