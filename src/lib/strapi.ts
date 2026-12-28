@@ -146,6 +146,37 @@ export async function getArticle(slug: string): Promise<Article | null> {
   return res.data[0] ?? null;
 }
 
+const CATEGORY_ORDER = ['nyhet', 'kampreferat', 'informasjon', 'vikings', 'bredde'];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  nyhet: 'Nyhet',
+  kampreferat: 'Kampreferat',
+  informasjon: 'Informasjon',
+  vikings: 'Vikings',
+  bredde: 'Bredde',
+};
+
+/** Categories actually used by published articles, for the filter dropdown. */
+export async function getArticleCategories(): Promise<Array<{ value: string; label: string }>> {
+  const res = await get<StrapiResponse<Array<{ category?: string | null }>>>(
+    'article',
+    TTL.article,
+    '/api/articles',
+    { 'fields[0]': 'category', 'pagination[pageSize]': 500 }
+  );
+  const used = new Set(res.data.map((a) => a.category).filter((c): c is string => Boolean(c)));
+  const rank = (value: string) => {
+    const index = CATEGORY_ORDER.indexOf(value);
+    return index === -1 ? CATEGORY_ORDER.length : index;
+  };
+  return [...used]
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'nb'))
+    .map((value) => ({
+      value,
+      label: CATEGORY_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1),
+    }));
+}
+
 /** Slugs for prerendering or the sitemap. */
 export async function getArticleSlugs(): Promise<string[]> {
   const res = await get<StrapiResponse<Array<{ slug: string }>>>(
