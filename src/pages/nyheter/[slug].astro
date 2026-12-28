@@ -29,6 +29,21 @@ const article = slug ? await getArticle(slug).catch(() => null) : null;
             <div class="prose-toik mt-8">
                 <RichText nodes={article.body} />
             </div>
+            {article.gallery && article.gallery.length > 0 && (
+                <div class="mt-8 space-y-6">
+                    {article.gallery.map((img) => (
+                        <img
+                            src={mediaUrl(img, 'large') ?? ''}
+                            alt={mediaAlt(img)}
+                            width={img.width ?? undefined}
+                            height={img.height ?? undefined}
+                            loading="lazy"
+                            decoding="async"
+                            class="w-full rounded-card"
+                        />
+                    ))}
+                </div>
+            )}
         </div>
     </Base>
 ) : (

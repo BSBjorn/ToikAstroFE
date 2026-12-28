@@ -76,6 +76,7 @@ export interface Article extends StrapiEntity {
   publishDate: string;
   excerpt: string;
   cover: StrapiMedia | null;
+  gallery?: StrapiMedia[] | null;
   body: BlockNode[];
   section: ArticleSection;
   category: ArticleCategory;

@@ -138,6 +138,7 @@ export async function getArticle(slug: string): Promise<Article | null> {
   const res = await get<StrapiResponse<Article[]>>('article', TTL.article, '/api/articles', {
     'filters[slug][$eq]': slug,
     'populate[cover]': 'true',
+    'populate[gallery]': 'true',
     'populate[team][fields][0]': 'name',
     'populate[team][fields][1]': 'slug',
     'pagination[pageSize]': 1,
