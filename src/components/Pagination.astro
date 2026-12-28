@@ -1,0 +1,49 @@
+---
+interface Props {
+  page: number;
+  pageCount: number;
+  /** Builds the href for a page number, preserving the active filters. */
+  href: (page: number) => string;
+}
+
+const { page, pageCount, href } = Astro.props;
+
+const span = 2;
+const start = Math.max(1, page - span);
+const end = Math.min(pageCount, page + span);
+const pages = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+---
+
+{pageCount > 1 && (
+  <nav aria-label="Paginering" class="mt-10 flex flex-wrap items-center justify-center gap-2">
+    {page > 1 && (
+      <a href={href(page - 1)} class="btn btn-sm btn-subtle">
+        Forrige
+      </a>
+    )}
+    {start > 1 && (
+      <span class="px-1 text-ink-muted" aria-hidden="true">
+        …
+      </span>
+    )}
+    {pages.map((p) => (
+      <a
+        href={href(p)}
+        aria-current={p === page ? 'page' : undefined}
+        class={p === page ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost'}
+      >
+        {p}
+      </a>
+    ))}
+    {end < pageCount && (
+      <span class="px-1 text-ink-muted" aria-hidden="true">
+        …
+      </span>
+    )}
+    {page < pageCount && (
+      <a href={href(page + 1)} class="btn btn-sm btn-subtle">
+        Neste
+      </a>
+    )}
+  </nav>
+)}

@@ -2,30 +2,54 @@
 import Base from '../layouts/Base.astro';
 import ArticleCard from '../components/ArticleCard.astro';
 import FilterBar from '../components/FilterBar.astro';
-import { getArticles, getTeams } from '../lib/strapi';
+import Pagination from '../components/Pagination.astro';
+import { getArticleCategories, getArticles, getTeams } from '../lib/strapi';
 
 const category = Astro.url.searchParams.get('category') ?? '';
 const team = Astro.url.searchParams.get('team') ?? '';
 const search = Astro.url.searchParams.get('search') ?? '';
+const requestedPage = Math.max(1, Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10) || 1);
 
-// Preload filter options (used only server-side)
-const allTeams = await getTeams();
-const teamsForFilter = allTeams?.data.map((t) => ({ value: t.slug, label: t.name })) ?? [];
-
-const ARTICLE_CATEGORIES: Array<{ value: string; label: string }> = [
-  { value: 'nyhet', label: 'Nyhet' },
-  { value: 'kampreferat', label: 'Kampreferat' },
-  { value: 'informasjon', label: 'Informasjon' },
-  { value: 'vikings', label: 'Vikings' },
-  { value: 'bredde', label: 'Bredde' },
-];
-
-const response = await getArticles({
+const filters = {
   category: category || undefined,
   team: team || undefined,
   search: search || undefined,
-});
+};
+
+// Preload filter options (used only server-side)
+const [allTeams, articleCategories, first] = await Promise.all([
+  getTeams(),
+  getArticleCategories(),
+  getArticles({ ...filters, page: requestedPage }),
+]);
+
+const teamsForFilter = allTeams?.data.map((t) => ({ value: t.slug, label: t.name })) ?? [];
+
+// A bookmarked category with no articles would otherwise vanish from the dropdown
+const categoriesForFilter =
+  category && !articleCategories.some((c) => c.value === category)
+    ? [
+        ...articleCategories,
+        { value: category, label: category.charAt(0).toUpperCase() + category.slice(1) },
+      ]
+    : articleCategories;
+
+const pageCount = first?.meta?.pagination?.pageCount ?? 1;
+const page = Math.min(requestedPage, Math.max(1, pageCount));
+
+// Out-of-range pages (stale bookmark, deleted articles) render the last real page
+const response =
+  page === requestedPage ? first : await getArticles({ ...filters, page });
+
 const articles = response?.data ?? [];
+
+function pageHref(target: number): string {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  if (target <= 1) params.delete('page');
+  else params.set('page', String(target));
+  const qs = params.toString();
+  return qs ? `/nyheter?${qs}` : '/nyheter';
+}
 ---
 
 <Base title="Nyheter">
@@ -33,7 +57,7 @@ const articles = response?.data ?? [];
     <h1 class="mt-8 font-bold text-hero">Nyheter</h1>
     <FilterBar
       search={search}
-      categories={ARTICLE_CATEGORIES}
+      categories={categoriesForFilter}
       selectedCategory={category || undefined}
       teams={teamsForFilter}
       selectedTeam={team || undefined}
@@ -48,5 +72,6 @@ const articles = response?.data ?? [];
     ) : (
       <p class="mt-8 text-ink-muted">Ingen nyheter matchet filteret.</p>
     )}
+    <Pagination page={page} pageCount={pageCount} href={pageHref} />
   </div>
 </Base>
